@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 核心：禁止缩放，适配移动端视口 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>ZERO POINT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050505;
+            --gold: #F2D06B;
+            --white: #F0F0F0;
+            --grey: #666;
+        }
+
+        body {
+            margin: 0; 
+            overflow: hidden; /* 禁止滚动回弹 */
+            background: var(--bg);
+            font-family: 'Cormorant Garamond', serif;
+            color: var(--white);
+            height: 100vh; 
+            /* 解决 iOS 100vh 问题 */
+            height: -webkit-fill-available;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            user-select: none; 
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation; /* 优化点击响应 */
+        }
+
+        #void-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.6; }
+        
+        .container {
+            position: relative; z-index: 10; width: 100%; max-width: 420px;
+            padding: 25px; box-sizing: border-box; text-align: center;
+            display: flex; flex-direction: column; justify-content: center;
+            height: 100%;
+        }
+
+        h1 { font-size: 2.2rem; font-weight: 300; margin: 0 0 10px; letter-spacing: 1px; color: var(--gold); }
+        h1.big { font-size: 3.5rem; margin-bottom: 20px; }
+        .subtitle { font-family: 'Inter', sans-serif; font-size: 1rem; color: var(--grey); line-height: 1.6; margin-bottom: 30px; font-weight: 300; letter-spacing: 0.5px; }
+        .highlight { color: var(--white); border-bottom: 1px solid var(--grey); padding-bottom: 2px; }
+
+        input {
+            background: transparent; border: none; border-bottom: 1px solid var(--grey);
+            color: var(--white); font-size: 1.6rem; text-align: center; width: 100%;
+            padding: 15px 0; font-family: 'Cormorant Garamond', serif; outline: none;
+            transition: 0.3s; margin-bottom: 40px; border-radius: 0;
+            -webkit-appearance: none; /* iOS 样式重置 */
+        }
+        input:focus { border-bottom-color: var(--gold); }
+
+        .card-grid { display: grid; grid-template-columns: 1fr; gap: 15px; width: 100%; }
+        .card-btn {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
+            padding: 20px; border-radius: 12px; cursor: pointer; text-align: left;
+            transition: all 0.2s; position: relative; overflow: hidden;
+        }
+        .card-btn:active { transform: scale(0.96); background: rgba(242, 208, 107, 0.15); border-color: var(--gold); }
+        .card-btn h3 { margin: 0; font-size: 1.2rem; font-weight: 400; color: var(--white); }
+        .card-btn p { margin: 5px 0 0; font-family: 'Inter', sans-serif; font-size: 0.8rem; color: var(--grey); }
+
+        /* 瞬发按钮 - 加大触控面积 */
+        #nuke-btn {
+            width: 140px; height: 140px; border-radius: 50%;
+            border: 1px solid var(--gold);
+            background: radial-gradient(circle, rgba(242,208,107,0.1) 0%, rgba(0,0,0,0) 70%);
+            color: var(--gold); font-size: 1.3rem; letter-spacing: 2px;
+            cursor: pointer; margin: 20px auto 40px auto;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 20px rgba(242, 208, 107, 0.1);
+            position: relative; animation: pulse-gold 3s infinite;
+            -webkit-touch-callout: none;
+        }
+        #nuke-btn:active { transform: scale(0.9); background: var(--gold); color: #000; box-shadow: 0 0 60px var(--gold); }
+
+        .download-text { opacity: 0; transform: translateY(10px); color: var(--gold); font-style: italic; font-size: 1.5rem; margin-top: 30px; line-height: 1.4; }
+
+        .page { display: none; opacity: 0; animation: fadeIn 0.5s forwards; height: 100%; flex-direction: column; justify-content: center; }
+        .page.active { display: flex; }
+        @keyframes fadeIn { to { opacity: 1; } }
+        @keyframes pulse-gold { 0%,100%{box-shadow: 0 0 20px rgba(242,208,107,0.1);} 50%{box-shadow: 0 0 40px rgba(242,208,107,0.3);} }
+
+        .footer { position: fixed; bottom: 30px; width: 100%; text-align: center; font-family: 'Inter', sans-serif; font-size: 0.7rem; color: #444; letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <canvas id="void-canvas"></canvas>
+
+    <div class="container">
+        <!-- 1. 显化锚点 -->
+        <div id="p-anchor" class="page active">
+            <div>
+                <h1>Zero Point</h1>
+                <p class="subtitle">在零点场中，所有可能性同时存在。<br>你此刻想**允许**发生的实相是：</p>
+                <input type="text" id="wish-input" placeholder="输入愿望..." autocomplete="off">
+                <div class="card-btn" style="text-align:center; border-color:var(--gold); display:none; margin-top: 20px;" id="start-btn" onclick="app.toCheck()">
+                    <h3>开始清理路径</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 识别小我 -->
+        <div id="p-check" class="page">
+            <div>
+                <h1>能量校准</h1>
+                <p class="subtitle">当想到“<span id="target-wish" class="highlight"></span>”还没实现，<br>你内心正在抓取什么？</p>
+                
+                <div class="card-grid">
+                    <div class="card-btn" onclick="app.toRelease('CONTROL')">
+                        <h3>控制 (Control)</h3>
+                        <p>想强行安排怎么发生、何时发生</p>
+                    </div>
+                    <div class="card-btn" onclick="app.toRelease('SECURITY')">
+                        <h3>恐惧 (Security)</h3>
+                        <p>害怕没有它就不安全、活不下去</p>
+                    </div>
+                    <div class="card-btn" onclick="app.toRelease('APPROVAL')">
+                        <h3>证明 (Approval)</h3>
+                        <p>想通过它来证明自己的价值</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 瞬时释放 -->
+        <div id="p-release" class="page">
+            <div>
+                <p class="subtitle" style="margin-bottom:5px;">识别到阻碍程序</p>
+                <h1 class="big" id="block-name">CONTROL</h1>
+                <p class="subtitle">这只是一团能量波，不是你。<br>现在的你，能否允许它消散？</p>
+                
+                <div id="nuke-btn" onclick="app.nuke()">
+                    释放
+                </div>
+                <p class="subtitle" style="font-size:0.8rem; opacity: 0.7;">点击即刻粉碎</p>
+            </div>
+        </div>
+
+        <!-- 4. 能量下载 -->
+        <div id="p-download" class="page">
+            <div>
+                <p class="subtitle">旧能量已坍缩，真理涌入...</p>
+                <div class="download-text" id="truth-text"></div>
+                
+                <div class="card-btn" style="margin-top: 60px; text-align: center;" onclick="app.nextLoop()">
+                    <h3>继续清理层级</h3>
+                    <p>直到只有纯粹的平静</p>
+                </div>
+                <div style="margin-top:25px; cursor:pointer; font-size:0.9rem; color:#666; text-decoration:underline;" onclick="location.reload()">
+                    感受已完成 (退出)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        SESSION CYCLES: <span id="cycle-num" style="color:var(--gold)">0</span>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.5/gsap.min.js"></script>
+
+    <script>
+        const TRUTHS = {
+            'CONTROL': [ "宇宙智慧远超头脑，我选择信任。", "我不必用力，我在流淌。", "一切在神圣秩序中自动展开。" ],
+            'SECURITY': [ "我是本源的延伸，我永远安全。", "丰盛是我的自然状态。", "我不拥有显化，我就是显化。" ],
+            'APPROVAL': [ "我的存在本身就是圆满。", "我无需外界证明我的价值。", "我是被深爱着的，无条件地。" ]
+        };
+
+        class App {
+            constructor() {
+                this.wish = ""; this.currentBlock = ""; this.cycles = 0;
+                this.initVoid();
+                
+                // 解决 iOS 输入框键盘弹出布局问题
+                const input = document.getElementById('wish-input');
+                input.addEventListener('focus', () => { setTimeout(() => window.scrollTo(0,0), 100); });
+                input.addEventListener('input', (e) => {
+                    if(e.target.value.trim().length > 0) {
+                        document.getElementById('start-btn').style.display = 'block';
+                        this.wish = e.target.value;
+                    }
+                });
+            }
+
+            switchPage(id) {
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+            }
+
+            toCheck() {
+                document.getElementById('target-wish').innerText = this.wish;
+                this.switchPage('p-check');
+            }
+
+            toRelease(type) {
+                this.currentBlock = type;
+                document.getElementById('block-name').innerText = type;
+                this.switchPage('p-release');
+                this.warpSpeed(true);
+            }
+
+            nuke() {
+                // iOS 震动支持有限，主要靠视觉
+                if(navigator.vibrate) navigator.vibrate(50);
+                
+                const btn = document.getElementById('nuke-btn');
+                const rect = btn.getBoundingClientRect();
+                this.createShockwave(rect.left + rect.width/2, rect.top + rect.height/2);
+
+                setTimeout(() => { this.toDownload(); }, 250);
+            }
+
+            toDownload() {
+                this.warpSpeed(false);
+                this.cycles++;
+                document.getElementById('cycle-num').innerText = this.cycles;
+                
+                const list = TRUTHS[this.currentBlock];
+                const truth = list[Math.floor(Math.random() * list.length)];
+                
+                document.getElementById('truth-text').innerText = truth;
+                this.switchPage('p-download');
+
+                gsap.fromTo('#truth-text', { opacity: 0, y: 20, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: "power2.out" });
+            }
+
+            nextLoop() { this.switchPage('p-check'); }
+
+            initVoid() {
+                const canvas = document.getElementById('void-canvas');
+                const ctx = canvas.getContext('2d');
+                let w, h; let particles = []; this.speedMult = 1;
+
+                const resize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; };
+                window.addEventListener('resize', resize);
+                resize();
+
+                class P {
+                    constructor() { this.reset(); this.z = Math.random() * w; }
+                    reset() { this.x = (Math.random()-0.5)*w*2; this.y = (Math.random()-0.5)*h*2; this.z = w; this.baseSpeed = Math.random()*2+1; }
+                    update(mult) { this.z -= this.baseSpeed * mult; if(this.z <= 1) this.reset(); }
+                    draw() {
+                        const k = 300 / this.z; const px = w/2 + this.x * k; const py = h/2 + this.y * k;
+                        const size = (1 - this.z/w) * 3; const alpha = (1 - this.z/w);
+                        if(px>=0 && px<=w && py>=0 && py<=h) {
+                            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                            ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI*2); ctx.fill();
+                        }
+                    }
+                }
+                for(let i=0; i<150; i++) particles.push(new P());
+
+                const loop = () => {
+                    ctx.fillStyle = 'rgba(5, 5, 5, 0.2)'; ctx.fillRect(0, 0, w, h);
+                    particles.forEach(p => { p.update(this.speedMult); p.draw(); });
+                    requestAnimationFrame(loop);
+                };
+                loop();
+
+                this.createShockwave = (x, y) => {
+                    const wave = document.createElement('div');
+                    Object.assign(wave.style, {
+                        position: 'fixed', left: x+'px', top: y+'px', width: '10px', height: '10px',
+                        borderRadius: '50%', background: 'white', transform: 'translate(-50%, -50%)',
+                        zIndex: '99', pointerEvents: 'none'
+                    });
+                    document.body.appendChild(wave);
+                    gsap.to(wave, { width: 1200, height: 1200, opacity: 0, duration: 0.5, ease: "power2.out", onComplete: () => wave.remove() });
+                };
+            }
+            warpSpeed(active) { gsap.to(this, { speedMult: active ? 25 : 1, duration: 0.8 }); }
+        }
+        const app = new App();
+    </script>
+</body>
+</html>
